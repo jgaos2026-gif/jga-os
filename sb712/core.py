@@ -3,7 +3,7 @@ import os, json, time, shutil, hashlib, argparse
 from pathlib import Path
 from datetime import datetime
 
-ROOT = Path(r"C:\JGA\JGA_ENTERPRISE_OS")
+ROOT = Path(os.environ.get("SB712_ROOT", r"C:\JGA\JGA_ENTERPRISE_OS"))
 DATA = ROOT / "data"
 INTAKE = DATA / "intake"
 TRUSTED = DATA / "trusted"

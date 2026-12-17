@@ -198,6 +198,9 @@ class RadiationBurstSimulator:
                 1 for b in self.burst_log if b.get("type") == "LEDGER_CORRUPTION"
             ),
             "recovery_events": self.recovery_log,
+            "integrity_assessments_failed": sum(
+                1 for a in self.integrity_timeline
+                if a.get("error") or not a.get("manifest_exists")),
         }
         
         Path(output_path).write_text(json.dumps(report, indent=2), encoding="utf-8")
@@ -241,11 +244,12 @@ def run_simulation(root_path, burst_count=5, intensity_sequence=None):
         print(f"  Missing: {assessment['files_missing']}")
         print(f"  Integrity Score: {assessment['integrity_score']:.1f}%")
         
-        # Simulate healing (would call morphous_heal in real scenario)
-        print(f"\n[HEALING] Initiating self-healing protocols...")
-        print(f"  - Phoenix resurrection queued")
-        print(f"  - Ledger verification queued")
-        print(f"  - Ghost snapshots available for recovery")
+        if assessment.get("error"):
+            print(f"  ERROR: {assessment['error']}")
+        # This script does NOT heal anything: it only injects software
+        # faults and measures them. (It used to print "Phoenix
+        # resurrection queued" etc. here although nothing was queued.)
+        print("\n[HEALING] none performed by this script")
     
     # Generate final report
     output_file = Path(root_path) / "reports" / "radiation_simulation_report.json"
@@ -264,7 +268,21 @@ def run_simulation(root_path, burst_count=5, intensity_sequence=None):
     return report
 
 
-if __name__ == "__main__":
-    root = Path(r"C:\JGA\JGA_ENTERPRISE_OS")
+def main(argv=None):
+    """Exit 0 only when every integrity assessment could actually be
+    made; a missing/unreadable manifest is exit 2 (it was exit 0 with
+    "0 corruptions" before). Root: SB712_ROOT env var, else the
+    original Windows default."""
+    root = Path(os.environ.get("SB712_ROOT", r"C:\JGA\JGA_ENTERPRISE_OS"))
     report = run_simulation(root, burst_count=5)
+    failed = [a for a in report["integrity_assessments"]
+              if a.get("error") or not a.get("manifest_exists")]
+    if failed:
+        print(f"FAILED: {len(failed)} integrity assessment(s) could not be made", file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
     print(json.dumps(report, indent=2))

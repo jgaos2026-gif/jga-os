@@ -2,7 +2,7 @@
 
 ## Overview
 
-SB712 is a comprehensive data integrity verification and self-healing system designed for mission-critical environments. It combines multiple verification nodes, quarantine protocols, and autonomous healing mechanisms to maintain data trustworthiness under adverse conditions.
+SB712 here is a copy of the SB712 integrity core (file verification nodes, quarantine, ghost snapshots, a hash-chained ledger). The canonical SB712 code lives in the `sb-712` repository; this folder is a snapshot of it. Only what the tests listed under "What is tested" below exercise is claimed.
 
 ## Architecture
 
@@ -80,12 +80,15 @@ python core.py --status
 python core.py --selftest
 ```
 
-## Radiation Burst Simulation
+## Software fault-injection simulation (`radiation_simulation.py`)
 
-Test system resilience under simulated adverse conditions:
+Despite the file name, this is a **software-only** simulation: it flips
+bits, deletes files and edits ledger lines on disk, then re-hashes the
+files against `data/manifest.json`. It is not radiation testing and not
+physical qualification of any kind. It does **not** heal anything.
 
 ```bash
-python radiation_simulation.py
+SB712_ROOT=/path/to/root python radiation_simulation.py   # exit 2 if any assessment could not be made
 ```
 
 ### Simulation Intensities
@@ -113,11 +116,8 @@ INTAKE → NODE_PIPELINE → OMEGA_DECISION
 
 ## Healing Mechanism
 
-1. **Detection** - Periodic morphous healing scans for corruption
-2. **Verification** - Hash comparison against manifest
-3. **Resurrection** - Phoenix node retrieves latest ghost snapshot
-4. **Restoration** - File copied back to TRUSTED directory
-5. **Logging** - All events recorded in immutable ledger
+`core.py --heal` describes a ghost-snapshot restore path. It is **not
+covered by any test in this repository** (see "Not yet proven").
 
 ## Ledger Chain
 
@@ -134,15 +134,20 @@ Immutable transaction log with cryptographic chaining:
 }
 ```
 
-## Security Properties
+## What is tested (2026-12-17)
 
-- ✅ Triple verification requirement
-- ✅ Immutable ledger with chain validation
-- ✅ Ghost snapshot for file resurrection
-- ✅ Autonomous healing without manual intervention
-- ✅ Atomic writes prevent partial updates
-- ✅ Entropy-based anomaly detection
-- ✅ Pattern-based hostile code detection
+`python3 -m unittest discover -s tests -v` (tests/test_sb712_radiation_simulation.py, 8 tests, all pass on Linux / Python 3.12):
+
+- A single bit flip at any tested position, a random byte change, a truncation and an empty (partial) write are each counted as **corrupted** by `assess_integrity` (SHA-256 against the manifest), never as intact.
+- A deleted file is counted as **missing**.
+- An unreadable manifest is reported as an error with 0 files intact.
+- `radiation_simulation.py` exits 2 when an assessment could not be made (it exited 0 before), and no longer prints healing steps it never performed.
+
+## Not yet proven
+
+Healing/resurrection, ledger immutability under attack, atomic writes,
+the entropy and hostile-pattern nodes, watch mode, and the Windows
+default root (`C:\JGA\JGA_ENTERPRISE_OS`) have no tests here.
 
 ## Reports
 
@@ -157,7 +162,7 @@ The SB712 system operates under these principles:
 
 1. **Verification First** - No exceptions to verification pipeline
 2. **Immutability** - Ledger chain is append-only
-3. **Healing** - Autonomous recovery from corruption
+3. **Healing** - Intended recovery from snapshots (untested here)
 4. **Transparency** - All operations logged and reportable
 5. **Isolation** - Quarantine protects other systems
 
